@@ -387,6 +387,7 @@ table.wk td{padding:0;vertical-align:top;height:1px}
 .wrow.del{opacity:.5;text-decoration:line-through}
 .wrow i{font-style:normal;color:var(--muted)}
 .wrow u{text-decoration:none;font-size:11px;display:block;margin-top:1px;white-space:pre-wrap}
+.wrow u .mline{display:block;font-size:11px}
 .wrow u.n-class{color:#2F6FA8}
 .wrow u.n-duty{color:var(--amber)}
 .wrow s{text-decoration:none;display:inline-block;background:var(--violet);color:#fff;
@@ -399,6 +400,10 @@ table.wk td{padding:0;vertical-align:top;height:1px}
 .wmemo div{white-space:pre-wrap}
 table.wk th.d.now{color:var(--green)}
 table.wk th.d.now em{color:var(--green)}
+table.wk tr.rlunch td .wcell:not(.off){background:#E9EBE5}
+table.wk tr.rlunch td .wcell:not(.off):hover{background:var(--surface)}
+table.wk td.wlunch{height:auto}
+.wlunchband{background:#DDE0D8;border-radius:6px;text-align:center;font-size:11px;font-weight:600;color:#6B706A;padding:2px 0}
 table.wk td.nowcol .wcell,table.wk td.nowcol .wmemo{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
 .wslot{font-size:11px;color:var(--faint);font-weight:600;text-align:center;width:56px}
 
@@ -542,6 +547,48 @@ table.wk td.nowcol .wcell,table.wk td.nowcol .wmemo{border-color:var(--green);bo
   font-size:13px;font-weight:700;text-decoration:none}
 .updcard button.btn-close{border:1px solid var(--line);background:#fff;border-radius:8px;
   padding:8px 14px;font-size:13px;color:var(--muted)}
+
+/* ===== 이번 수정 (달력·주간·메모·차시목록) ===== */
+/* 메모: 줄마다 불릿 */
+.mline{position:relative;padding-left:10px;line-height:1.45;overflow-wrap:anywhere}
+.mline::before{content:"•";position:absolute;left:0;top:0}
+.cmemo{font-size:10.5px;color:var(--muted);white-space:normal;overflow:visible;text-overflow:clip}
+.cmemo .mline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmemo.open .mline,.cmemo.full .mline{white-space:normal;overflow:visible}
+.cmemo:not(.open):not(.full) .mline.rest{display:none}
+.mtog{display:inline-block;margin-top:1px;font-size:10px;font-weight:700;color:var(--green);cursor:pointer;padding:1px 0}
+.mtog:hover{text-decoration:underline}
+.wmemo .mline{font-size:11px}
+.wrow i.pend{color:var(--faint);font-style:italic}
+/* 달력: 교시 고정 틀(오전·점심·오후) */
+/* 달력: 주 구분선(폰 목록형) · 달력형 상세 패널 */
+.cwk{display:none}
+.caldetail{display:none;margin-top:12px;border:1px solid var(--line);border-radius:10px;background:#FBFBF9;padding:10px 12px}
+.caldetail .cdh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:14px}
+.caldetail .cdhint{font-size:12.5px;color:var(--faint);line-height:1.6}
+.caldetail .cl{white-space:normal;overflow:visible;font-size:13px}
+.caldetail .cl span{overflow:visible;text-overflow:clip;white-space:normal}
+.caldetail .cmemo{font-size:12.5px}
+.cnote{margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
+.cd.sel{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+@media (max-width:640px){
+  .cal:not(.gridm) .cwk{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;
+    font-size:11.5px;font-weight:700;color:var(--green-ink)}
+  .cal:not(.gridm) .cwk::after{content:"";flex:1;border-top:1.5px solid var(--green-line)}
+  .cal:not(.gridm) .cmemo{font-size:12px}
+  .cal:not(.gridm) .cmemo .mline{white-space:normal;overflow:visible}
+  .cal:not(.gridm) .cmemo .mline.rest{display:block !important}
+  .cal:not(.gridm) .mtog{display:none}
+  .caldetail.on{display:block}
+}
+/* 차시 목록: 끌어서 순서 바꾸기 */
+.lgrip{flex:none;cursor:grab;color:var(--faint);font-size:16px;line-height:1;padding:4px 2px;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+.lgrip:hover{color:var(--ink)}
+ol.ll li.dragging{opacity:.45;background:var(--green-soft)}
+ol.ll li.dropbefore{box-shadow:0 -2px 0 0 var(--green)}
+ol.ll li.dropend{box-shadow:0 2px 0 0 var(--green)}
+body.dragging-l{cursor:grabbing}
 </style>
 </head>
 <body>
@@ -615,6 +662,7 @@ table.wk td.nowcol .wcell,table.wk td.nowcol .wmemo{border-color:var(--green);bo
     <div class="card">
       <div class="calhead" id="calhead"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
       <div class="cal" id="cal"></div>
+      <div class="caldetail" id="caldetail"></div>
       <div class="calfoot hide" id="calfoot"></div>
     </div>
   </section>
@@ -830,14 +878,15 @@ function stamp(){
   var t=new Date();
   setStatus("저장됨 "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0"));
 }
-var APP_VER="1.5";
-var APP_DATE="2026-09-11";
+var APP_VER="1.6";
+var APP_DATE="2026-12-24";
 /* 기록 관리 탭 아래쪽에 접힌 채로 보입니다. 원하는 사람만 펴서 읽으면 됩니다. */
 var APP_LOG=[
-  "<b>[달력]</b> 과목별로 모아보기 + 폰에서 달력형·목록형 전환",
-  "<b>[학급 모아보기]</b> 아직 안 나간 차시도 예상 수업 날짜 표시",
-  "<b>[자료함]</b> 항목·그룹 순서 이동, 카테고리 접기·펴기",
-  "<b>[주간]</b> 메모 줄바꿈이 표시되지 않던 문제 수정"
+  "<b>[달력]</b> 폰 달력형에서 날짜를 누르면 아래에 그 날의 수업·메모가 열림",
+  "<b>[달력]</b> 폰 목록형에 주 단위 구분선 추가",
+  "<b>[메모]</b> 줄바꿈한 메모(이 날 메모·교시별 메모)를 불릿(•)으로 표시, 달력에서는 [메모 열기]로 펼침",
+  "<b>[주간]</b> 점심시간을 회색 띠로 구분, 아직 적지 않은 수업의 예정 차시를 연한 기울임체로 미리 표시",
+  "<b>[설정]</b> 차시 목록을 손잡이(⠿)로 끌어서 순서 변경"
 ];
 
 /* 새 버전이 나왔는지 조용히 확인합니다. 실패해도 앱 사용에는 지장이 없습니다. */
@@ -1726,7 +1775,7 @@ function renderDay(){
   var mb=document.createElement("button"); mb.className="btn btn-s"; mb.textContent="＋ 이 날의 메모";
   mb.onclick=function(){ o.memos.push(""); save(); renderDay(); };
   var mt=document.createElement("span"); mt.className="hint"; mt.style.margin="0";
-  mt.textContent="특정 교시가 아니라 그 날 전체에 해당하는 일을 적습니다.";
+  mt.textContent="특정 교시가 아니라 그 날 전체에 해당하는 일을 적습니다. 줄을 바꾸면 불릿(•)으로 나뉘어 보입니다.";
   mbar.append(mb,mt); box.appendChild(mbar);
 
   var dup=dupSet(o), pend=0;
@@ -1923,7 +1972,7 @@ function buildMemos(box,o){
     var rail=document.createElement("div"); rail.className="rail"; rail.textContent="이 날";
     var body=document.createElement("div"); body.className="lbody";
     var ta=document.createElement("textarea"); ta.value=m; ta.rows=2;
-    ta.placeholder="이 날 전체에 해당하는 일 (예: 평마고 합격자 발표, 학부모총회)";
+    ta.placeholder="이 날 전체에 해당하는 일 (예: 평마고 합격자 발표). 줄을 바꿔 적으면 달력·주간에서 불릿으로 나뉘어 보입니다.";
     ta.oninput=function(){ o.memos[i]=ta.value; save(); };
     var bar=document.createElement("div");
     var x=document.createElement("button"); x.className="btn-x"; x.textContent="✕ 메모 삭제"; x.style.fontSize="12px";
@@ -2093,6 +2142,46 @@ function renderTT(){
   });
 }
 var LPAGE=0, LPER=15;
+/* 차시 목록: 왼쪽 손잡이(⠿)를 끌어서 같은 쪽 안에서 순서를 바꿉니다. 마우스·터치 모두 됩니다.
+   쪽을 넘나드는 이동은 기존의 ↑ ↓ 버튼을 그대로 씁니다. */
+function lessonDrag(grip,li,ol,i,from,list){
+  grip.onpointerdown=function(e){
+    if(e.pointerType==="mouse"&&e.button!==0) return;
+    e.preventDefault();
+    var items=Array.prototype.slice.call(ol.children);
+    var me=i-from, pos=me, moved=false;
+    try{ grip.setPointerCapture(e.pointerId); }catch(x){}
+    li.classList.add("dragging"); document.body.classList.add("dragging-l");
+    function mark(){
+      items.forEach(function(it){ it.classList.remove("dropbefore","dropend"); });
+      if(pos>=items.length) items[items.length-1].classList.add("dropend");
+      else items[pos].classList.add("dropbefore");
+    }
+    grip.onpointermove=function(ev){
+      moved=true;
+      var p=items.length;
+      for(var k=0;k<items.length;k++){
+        var rc=items[k].getBoundingClientRect();
+        if(ev.clientY<rc.top+rc.height/2){ p=k; break; }
+      }
+      pos=p; mark();
+    };
+    function end(cancel){
+      grip.onpointermove=grip.onpointerup=grip.onpointercancel=null;
+      try{ grip.releasePointerCapture(e.pointerId); }catch(x){}
+      li.classList.remove("dragging"); document.body.classList.remove("dragging-l");
+      items.forEach(function(it){ it.classList.remove("dropbefore","dropend"); });
+      if(cancel||!moved) return;
+      var dest=pos>me?pos-1:pos;
+      if(dest===me) return;
+      var item=list.splice(i,1)[0];
+      list.splice(from+dest,0,item);
+      save(); renderLessons();
+    }
+    grip.onpointerup=function(){ end(false); };
+    grip.onpointercancel=function(){ end(true); };
+  };
+}
 function renderLessons(){
   var subs=editSubjects();
   if(subs.indexOf(S.gsel)<0){ S.gsel=subs[0]||""; LPAGE=0; }
@@ -2133,7 +2222,10 @@ function renderLessons(){
         mk("＋","아래에 끼워넣기",function(){ list.splice(i+1,0,""); save(); LPAGE=Math.floor((i+1)/LPER); renderLessons(); }),
         mk("✕","삭제",function(){ list.splice(i,1); save(); renderLessons(); })
       );
-      li.append(n,inp,acts); ol.appendChild(li);
+      var grip=document.createElement("span"); grip.className="lgrip"; grip.textContent="⠿";
+      grip.title="끌어서 순서 바꾸기 (같은 쪽 안에서). 다른 쪽으로는 ↑ ↓ 를 쓰세요";
+      lessonDrag(grip,li,ol,i,from,list);
+      li.append(grip,n,inp,acts); ol.appendChild(li);
     })(i);
   }
 
@@ -2556,6 +2648,21 @@ function applyCalMode(){
   }
 }
 
+var CAL_OPEN={};                       /* 달력 칸에서 펼쳐 둔 메모 (날짜별, 화면에서만 기억) */
+var CAL_SEL="";                        /* 폰 달력형에서 고른 날짜 */
+
+/* 메모 한 덩어리를 줄 단위로 쪼갭니다. 앞에 이미 붙인 -, •, · 기호는 떼어 불릿이 겹치지 않게 합니다. */
+function memoLines(m){
+  return String(m==null?"":m).split(/\r?\n/).map(function(t){
+    return t.replace(/^\s*[-•·*]\s+/,"").trim();
+  }).filter(Boolean);
+}
+function weekDivider(mon){
+  var end=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+Math.max(0,(+S.wdays||5)-1));
+  var el=document.createElement("div"); el.className="cwk";
+  el.textContent=(mon.getMonth()+1)+"/"+mon.getDate()+" ~ "+(end.getMonth()+1)+"/"+end.getDate();
+  return el;
+}
 function renderCal(){
   resetProj();
   fillCalSubj(); applyCalMode();
@@ -2564,79 +2671,183 @@ function renderCal(){
   var first=new Date(calM.getFullYear(),calM.getMonth(),1);
   var start=new Date(first); start.setDate(1-first.getDay());
   var todayK=iso(new Date());
+  var cells=[];
   for(var n=0;n<42;n++){
     var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+n);
     if(n>=35&&d.getMonth()!==calM.getMonth()) break;
-    grid.appendChild(cellEl(d,todayK));
+    cells.push({d:d,el:cellEl(d,todayK)});
   }
+  /* 폰 목록형의 주 구분선: 월요일부터 한 주로 묶고, 보이는 날이 있는 주에만 겹니다. (PC·달력형에서는 숨겨져 있습니다) */
+  var groups={}, order=[];
+  cells.forEach(function(c){
+    var m=iso(mondayOf(c.d));
+    if(!groups[m]){ groups[m]=[]; order.push(m); }
+    groups[m].push(c);
+  });
+  order.forEach(function(m){
+    var g=groups[m];
+    var seen=g.some(function(c){ return !c.el.classList.contains("out")&&!c.el.classList.contains("blank"); });
+    if(seen) grid.appendChild(weekDivider(dparse(m)));
+    g.forEach(function(c){ grid.appendChild(c.el); });
+  });
+  /* 폰 달력형: 고른 날이 이 달이 아니면 오늘(이 달이면) 또는 선택 없음으로 */
+  var sd=CAL_SEL?dparse(CAL_SEL):null;
+  if(!sd||sd.getFullYear()!==calM.getFullYear()||sd.getMonth()!==calM.getMonth()){
+    var t0=new Date();
+    CAL_SEL=(t0.getFullYear()===calM.getFullYear()&&t0.getMonth()===calM.getMonth())?iso(t0):"";
+  }
+  markCalSel();
+}
+function markCalSel(){
+  Array.prototype.forEach.call(document.querySelectorAll("#cal .cd"),function(c){
+    c.classList.toggle("sel",!!CAL_GRID&&c.dataset.dk===CAL_SEL);
+  });
+  renderCalDetail();
+}
+/* 폰 달력형에서 날짜를 누르면 달력 아래에 그 날의 내용을 보여줍니다. */
+function renderCalDetail(){
+  var box=document.getElementById("caldetail"); if(!box) return;
+  box.innerHTML="";
+  box.classList.toggle("on",!!CAL_GRID);
+  if(!CAL_GRID) return;
+  if(!CAL_SEL){
+    box.innerHTML='<div class="cdhint">날짜를 누르면 그 날의 수업과 메모가 여기에 나옵니다.</div>';
+    return;
+  }
+  var d=dparse(CAL_SEL), dk=CAL_SEL, o=peekDay(dk,d);
+  var hd=document.createElement("div"); hd.className="cdh";
+  var t=document.createElement("b"); t.textContent=(d.getMonth()+1)+"월 "+d.getDate()+"일 "+DAYS[d.getDay()]+"요일";
+  var go=document.createElement("button"); go.className="btn btn-s"; go.textContent="수업 기록 열기 ›";
+  go.onclick=function(){ cur=new Date(d.getFullYear(),d.getMonth(),d.getDate()); goTab("day"); };
+  hd.append(t,go); box.appendChild(hd);
+  var body=document.createElement("div"); body.className="cdbody full"; box.appendChild(body);
+  var blank=fillDayBody(body,d,dk,o,true);
+  if(blank&&!body.children.length){
+    var e=document.createElement("div"); e.className="cdhint";
+    e.textContent=CAL_SUBJ?"이 날에는 고른 과목 수업이 없습니다.":"이 날에는 등록된 수업이 없습니다.";
+    body.appendChild(e);
+  }
+}
+/* 그 날 그릴 수업 줄을 추립니다. 원래 순번(i)은 다음 차시 제안에 쓰이므로 함께 들고 갑니다. */
+function calPick(o){
+  var pick=[], all=o.rows||[];
+  for(var q=0;q<all.length;q++){
+    var rq=all[q];
+    if(isMovedOut(rq)) continue;   /* 달력은 칸이 좁아 이동 흔적을 넣지 않습니다 */
+    if(CAL_SUBJ&&!(isClassRow(rq)&&rq.grade===CAL_SUBJ)) continue;
+    pick.push({r:rq,i:q});
+  }
+  return pick;
+}
+function calLine(r,i,dk,cdup,full){
+  var ln=document.createElement("div"); ln.className="cl";
+  if(cdup[String(r.period)]) ln.classList.add("swap");
+  if(!isClassRow(r)) ln.classList.add("etc");
+  if(r.tag==="del") ln.classList.add("del");
+  var b=document.createElement("b"); b.textContent=r.period;
+  if(!isNum(r.period)) b.style.color="var(--violet)";
+  var sp=document.createElement("span");
+  var isD=!isClassRow(r);
+  var txt=r.lesson||"";
+  if(!isD&&!txt){ var g=suggest(r.cls,r.grade,dk,i); txt=g||"미입력"; ln.classList.add("pend"); }
+  if(txt&&txt!=="미입력") txt=numbered(lessonsFor(dk,r.grade),txt);
+  else if(!isD&&!r.ok) ln.classList.add("pend");
+  var head=(r.cls||"")+(txt?((r.cls?" ":"")+txt):"")+(r.place?" ("+r.place+")":"");
+  var nl=memoLines(r.note);
+  if(full&&nl.length){
+    sp.textContent=head;
+    var cn=document.createElement("div"); cn.className="cnote";
+    nl.forEach(function(t){ var m=document.createElement("div"); m.className="mline"; m.textContent=t; cn.appendChild(m); });
+    sp.appendChild(cn);
+  }else{
+    sp.textContent=head+(nl.length?" · "+nl[0]:"");
+  }
+  ln.append(b,sp);
+  return ln;
+}
+/* 날짜 칸(또는 상세 패널) 안쪽을 채웁니다. 빈 날이면 true 를 돌려줍니다. */
+function fillDayBody(body,d,dk,o,full){
+  var blank=false;
+  if(o.status!=="normal"){
+    var lb={off:"쉬는 날",exam:"시험",event:"행사"}[o.status];
+    var bd=document.createElement("span"); bd.className="cbadge "+o.status; bd.textContent=lb;
+    body.appendChild(bd);
+    /* 과목을 골라 볼 때는 배지만 남기고 나머지 줄은 가립니다 */
+    (CAL_SUBJ?[]:(o.rows||[])).slice(0,full?99:3).forEach(function(r){
+      var ln=document.createElement("div"); ln.className="cl etc";
+      var b2=document.createElement("b"); b2.textContent=r.period;
+      var s2=document.createElement("span");
+      var nl2=memoLines(r.note);
+      if(full&&nl2.length){
+        s2.textContent=r.cls||"";
+        var cn2=document.createElement("div"); cn2.className="cnote";
+        nl2.forEach(function(t){ var m=document.createElement("div"); m.className="mline"; m.textContent=t; cn2.appendChild(m); });
+        s2.appendChild(cn2);
+      }else s2.textContent=(r.cls||"")+(nl2.length?" · "+nl2[0]:"");
+      ln.append(b2,s2); body.appendChild(ln);
+    });
+  }else{
+    var pick=calPick(o), cdup=dupSet(o);
+    var lim=full?999:(CAL_SUBJ?6:4);   /* 한 과목만 볼 때는 여유가 생기니 더 보여줍니다 */
+    for(var n2=0;n2<pick.length;n2++){
+      if(n2>=lim){
+        var mo=document.createElement("div"); mo.className="cmore"; mo.textContent="+"+(pick.length-n2)+"건";
+        body.appendChild(mo); break;
+      }
+      body.appendChild(calLine(pick[n2].r,pick[n2].i,dk,cdup,full));
+    }
+    var hasMemo=!CAL_SUBJ&&(o.memos||[]).some(function(m){ return m&&m.trim(); });
+    blank=!pick.length&&!hasMemo;
+  }
+  /* 과목을 골라 볼 때는 그 과목 진도에 집중하도록 이 날의 메모도 잠시 가립니다 */
+  if(!CAL_SUBJ){ var me=calMemoEl(o,dk,full); if(me) body.appendChild(me); }
+  return blank;
+}
+/* 메모: 줄마다 불릿으로. 칸이 좁은 곳에서는 첫 줄만 보이고 [메모 열기]로 전체를 펼칩니다. */
+function calMemoEl(o,dk,full){
+  var lines=[];
+  (o.memos||[]).forEach(function(m){ memoLines(m).forEach(function(t){ lines.push(t); }); });
+  if(!lines.length) return null;
+  var box=document.createElement("div"); box.className="cmemo"+(full?" full":"");
+  lines.forEach(function(t,k){
+    var ml=document.createElement("div"); ml.className="mline"+(k?" rest":""); ml.textContent=t;
+    box.appendChild(ml);
+  });
+  if(!full&&(lines.length>1||lines[0].length>10)){
+    if(CAL_OPEN[dk]) box.classList.add("open");
+    var tg=document.createElement("span"); tg.className="mtog"; tg.setAttribute("role","button");
+    var paint=function(){
+      tg.textContent=box.classList.contains("open")?"▴ 접기":"▾ 메모 열기"+(lines.length>1?" ("+lines.length+"줄)":"");
+    };
+    paint();
+    tg.onclick=function(e){
+      e.stopPropagation(); e.preventDefault();
+      box.classList.toggle("open"); CAL_OPEN[dk]=box.classList.contains("open"); paint();
+    };
+    box.appendChild(tg);
+  }
+  return box;
 }
 function cellEl(d,todayK){
   var dk=iso(d), o=peekDay(dk,d);
-  var el=document.createElement("button"); el.className="cd";
+  var el=document.createElement("button"); el.className="cd"; el.dataset.dk=dk;
   if(d.getMonth()!==calM.getMonth()) el.classList.add("out");
   if(d.getDay()===0) el.classList.add("sun");
   if(d.getDay()===6) el.classList.add("sat");
   if(!inTerm(dk)) el.classList.add("vac");
   if(dk===todayK) el.classList.add("today");
-  el.onclick=function(){ cur=new Date(d.getFullYear(),d.getMonth(),d.getDate()); goTab("day"); };
+  el.onclick=function(){
+    /* 폰 달력형: 날짜를 누르면 아래 패널에 내용이 열리고, 패널의 버튼으로 수업 기록에 갑니다 */
+    if(CAL_GRID&&window.matchMedia("(max-width:640px)").matches){ CAL_SEL=dk; markCalSel(); return; }
+    cur=new Date(d.getFullYear(),d.getMonth(),d.getDate()); goTab("day");
+  };
 
   var num=document.createElement("div"); num.className="dnum";
   num.textContent=(d.getDate()===1?(d.getMonth()+1)+"/":"")+d.getDate();
   el.appendChild(num);
 
   var body=document.createElement("div"); body.className="cdbody"; el.appendChild(body);
-
-  if(o.status!=="normal"){
-    var lb={off:"쉬는 날",exam:"시험",event:"행사"}[o.status];
-    var bd=document.createElement("span"); bd.className="cbadge "+o.status; bd.textContent=lb;
-    body.appendChild(bd);
-    /* 과목을 골라 볼 때는 배지만 남기고 나머지 줄은 가립니다 */
-    (CAL_SUBJ?[]:(o.rows||[])).slice(0,3).forEach(function(r){
-      var ln=document.createElement("div"); ln.className="cl etc";
-      var b2=document.createElement("b"); b2.textContent=r.period;
-      var s2=document.createElement("span");
-      s2.textContent=(r.cls||"")+(r.note?" · "+r.note.split("\n")[0]:"");
-      ln.append(b2,s2); body.appendChild(ln);
-    });
-  }else{
-    var all=o.rows||[], cdup=dupSet(o);
-    /* 그릴 줄을 먼저 추려둡니다. 원래 순번(i)은 다음 차시 제안에 쓰이므로 함께 들고 갑니다. */
-    var pick=[];
-    for(var q=0;q<all.length;q++){
-      var rq=all[q];
-      if(isMovedOut(rq)) continue;   /* 달력은 칸이 좁아 이동 흔적을 넣지 않습니다 */
-      if(CAL_SUBJ&&!(isClassRow(rq)&&rq.grade===CAL_SUBJ)) continue;
-      pick.push({r:rq,i:q});
-    }
-    var lim=CAL_SUBJ?6:4;            /* 한 과목만 볼 때는 여유가 생기니 더 보여줍니다 */
-    for(var n2=0;n2<pick.length;n2++){
-      if(n2>=lim){ var mo=document.createElement("div"); mo.className="cmore"; mo.textContent="+"+(pick.length-n2)+"건"; body.appendChild(mo); break; }
-      var r=pick[n2].r, i=pick[n2].i;
-      var ln=document.createElement("div"); ln.className="cl";
-      if(cdup[String(r.period)]) ln.classList.add("swap");
-      if(!isClassRow(r)) ln.classList.add("etc");
-      if(r.tag==="del") ln.classList.add("del");
-      var b=document.createElement("b"); b.textContent=r.period;
-      if(!isNum(r.period)) b.style.color="var(--violet)";
-      var sp=document.createElement("span");
-      var isD=!isClassRow(r);
-      var txt=r.lesson||"";
-      if(!isD&&!txt){ var g=suggest(r.cls,r.grade,dk,i); txt=g||"미입력"; ln.classList.add("pend"); }
-      if(txt&&txt!=="미입력") txt=numbered(lessonsFor(dk,r.grade),txt);
-      else if(!isD&&!r.ok) ln.classList.add("pend");
-      var head=(r.cls||"")+(txt?((r.cls?" ":"")+txt):"")+(r.place?" ("+r.place+")":"");
-      sp.textContent=head+(r.note?" · "+r.note.split("\n")[0]:"");
-      ln.append(b,sp); body.appendChild(ln);
-    }
-    var hasMemo=!CAL_SUBJ&&(o.memos||[]).some(function(m){ return m&&m.trim(); });
-    if(!pick.length&&!hasMemo) el.classList.add("blank");
-  }
-  /* 과목을 골라 볼 때는 그 과목 진도에 집중하도록 이 날의 메모도 잠시 가립니다 */
-  if(!CAL_SUBJ) (o.memos||[]).forEach(function(m){
-    if(!m||!m.trim()) return;
-    var mm=document.createElement("div"); mm.className="cmemo"; mm.textContent="✎ "+m.trim();
-    body.appendChild(mm);
-  });
+  if(fillDayBody(body,d,dk,o,false)) el.classList.add("blank");
   return el;
 }
 /* ---------- week view ---------- */
@@ -2681,19 +2892,36 @@ function renderWeek(){
         box.appendChild(bd);
       }
       (od.memos||[]).forEach(function(m){
-        if(!m||!m.trim()) return;
-        var ln=document.createElement("div"); ln.textContent=m.trim();
-        box.appendChild(ln);
+        memoLines(m).forEach(function(t){
+          var ln=document.createElement("div"); ln.className="mline"; ln.textContent=t;
+          box.appendChild(ln);
+        });
       });
       td.appendChild(box);
     });
   }
   var slots=slotList().filter(function(v){ return used[v]; });
   if(!slots.length) slots=slotList().filter(function(v){ return isNum(v); });
+  /* 점심시간 구분: 점심 앞·뒤 교시 사이에 회색 점심 띠를 넣습니다. (앞뒤 칸의 배경색은 따로 나누지 않습니다)
+     점심 위치는 설정 탭의 값(S.lunchAfter)을 따릅니다. */
+  var la=+S.lunchAfter||4, lunchOnly=false;
+  var hasAm=slots.some(function(v){ return isNum(v)&&ord(v)<la+0.5; });
+  var hasPm=slots.some(function(v){ return isNum(v)&&ord(v)>la+0.5&&ord(v)<998; });
+  if(hasAm&&hasPm&&slots.indexOf("점심")<0){
+    slots.push("점심"); lunchOnly=true;
+    slots.sort(function(a,b){ return ord(a)-ord(b); });
+  }
   slots.forEach(function(p){
     var tr=t.insertRow();
     var c0=tr.insertCell(); c0.className="wslot";
     c0.textContent=(isNum(p)?p+"교시":p);
+    if(p==="점심") tr.className="rlunch";
+    if(p==="점심"&&lunchOnly){
+      var lc=tr.insertCell(); lc.colSpan=days.length; lc.className="wlunch";
+      var band=document.createElement("div"); band.className="wlunchband"; band.textContent="점심시간";
+      lc.appendChild(band);
+      return;
+    }
     days.forEach(function(d){
       var td=tr.insertCell();
       if(iso(d)===todayK) td.className="nowcol";
@@ -2709,9 +2937,11 @@ function weekCell(d,p){
   /* 같은 학급이 두 과목 이상에 걸쳐 있으면, 학급명 옆에 과목명도 함께 보여줍니다. */
   var subs=subjectsFor(dk), cm=cmapFor(dk), clsCnt={};
   subs.forEach(function(x){ (cm[x]||[]).forEach(function(c){ clsCnt[c]=(clsCnt[c]||0)+1; }); });
-  (o.rows||[]).forEach(function(r){
+  (o.rows||[]).forEach(function(r,ri){
     if(String(r.period)!==p) return;
     var isD=!isClassRow(r);
+    /* 아직 적지 않은 수업에는 달력처럼 다음 차시 제안을 연한 기울임체로 미리 보여줍니다 */
+    var sug=(!isD&&!r.lesson&&r.tag!=="del"&&!isMovedOut(r))?suggest(r.cls,r.grade,dk,ri):"";
     var ln=document.createElement("div"); ln.className="wrow";
     if(isD) ln.classList.add("duty");
     if(r.tag==="del") ln.classList.add("del");
@@ -2724,9 +2954,11 @@ function weekCell(d,p){
     var clsLabel=esc(r.cls||"");
     if(!isD&&r.cls&&r.grade&&r.grade!==ETC&&clsCnt[r.cls]>1) clsLabel+=' <span class="wsubj">'+esc(r.grade)+'</span>';
     ln.innerHTML="<b>"+clsLabel+"</b>"+mvtx
-      +(r.lesson?" <i>"+esc(numbered(lessonsFor(dk,r.grade),r.lesson))+"</i>":"")
+      +(r.lesson?" <i>"+esc(numbered(lessonsFor(dk,r.grade),r.lesson))+"</i>"
+        :(sug?' <i class="pend">'+esc(numbered(lessonsFor(dk,r.grade),sug))+"</i>":""))
       +(r.place?' <s>'+esc(r.place)+'</s>':"")
-      +(r.note?'<br><u class="'+(isD?"n-duty":"n-class")+'">'+esc(r.note)+'</u>':"");
+      +(memoLines(r.note).length?'<br><u class="'+(isD?"n-duty":"n-class")+'">'
+        +memoLines(r.note).map(function(t){ return '<span class="mline">'+esc(t)+'</span>'; }).join("")+'</u>':"");
     el.appendChild(ln);
   });
   return el;
@@ -2756,7 +2988,7 @@ function goTab(v){
 }
 document.getElementById("mprev").onclick=function(){ calM.setMonth(calM.getMonth()-1); renderCal(); };
 document.getElementById("mnext").onclick=function(){ calM.setMonth(calM.getMonth()+1); renderCal(); };
-document.getElementById("mtoday").onclick=function(){ var t=new Date(); calM=new Date(t.getFullYear(),t.getMonth(),1); renderCal(); };
+document.getElementById("mtoday").onclick=function(){ var t=new Date(); calM=new Date(t.getFullYear(),t.getMonth(),1); CAL_SEL=iso(t); renderCal(); };
 document.getElementById("calSubj").onchange=function(){
   CAL_SUBJ=this.value||"";
   try{ localStorage.setItem("jindo.calsubj",CAL_SUBJ); }catch(e){}
@@ -2765,7 +2997,7 @@ document.getElementById("calSubj").onchange=function(){
 document.getElementById("calmode").onclick=function(){
   CAL_GRID=!CAL_GRID;
   try{ localStorage.setItem("jindo.calmode",CAL_GRID?"grid":"list"); }catch(e){}
-  applyCalMode();
+  renderCal();
 };
 
 Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(t){
